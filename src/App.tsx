@@ -8,13 +8,7 @@ import { DomainAnalyticsTable } from "@/components/DomainAnalyticsTable";
 import { useWarmupQuery } from "@/hooks/useWarmupQuery";
 import { useTagsQuery } from "@/hooks/useTagsQuery";
 import { calculateDomainAnalytics } from "@/utils/analytics";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { TagFilter } from "@/components/TagFilter";
 import type { DashboardConfig } from "@/types/warmup";
 
 function App() {
@@ -40,7 +34,7 @@ function App() {
     if (!data?.accounts) return [];
     if (selectedTagId === "all") return data.accounts;
     return data.accounts.filter((account) =>
-      account.payload.tags.includes(selectedTagId),
+      account.payload?.tags?.includes(selectedTagId),
     );
   }, [data?.accounts, selectedTagId]);
 
@@ -149,27 +143,11 @@ function App() {
             {/* Tag Filter */}
             <div className="flex items-center gap-3">
               <Filter className="h-5 w-5 text-muted-foreground" />
-              <Select value={selectedTagId} onValueChange={setSelectedTagId}>
-                <SelectTrigger className="w-[250px]">
-                  <SelectValue placeholder="Filter by tag" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Tags</SelectItem>
-                  {tags
-                    ?.filter((tag) => tag.status === "ACTIVE")
-                    .map((tag) => (
-                      <SelectItem key={tag._id} value={tag._id}>
-                        <div className="flex items-center gap-2">
-                          <div
-                            className="h-3 w-3 rounded-full"
-                            style={{ backgroundColor: tag.color }}
-                          />
-                          {tag.name}
-                        </div>
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+              <TagFilter
+                tags={tags}
+                value={selectedTagId}
+                onChange={setSelectedTagId}
+              />
               {selectedTagId !== "all" && (
                 <span className="text-sm text-muted-foreground">
                   Showing {filteredAccounts.length} of {data.accounts.length}{" "}

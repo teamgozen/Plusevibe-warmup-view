@@ -59,24 +59,61 @@ class ApiService {
     }
 
     /**
-     * Fetch tags for a given workspace
+     * Fetch tags for a given workspace.
+     *
+     * Unlike `/account/list`, this endpoint is NOT paginated here: a workspace
+     * has only a handful of tags (well under any server cap), and passing
+     * `skip`/`limit` to `/tags/list` made it return an empty list, so we request
+     * the full set in one call.
+     *
      * @param config - Dashboard configuration with workspaceId and apiKey
      * @returns Promise with tags array
      */
     async fetchTags(config: DashboardConfig): Promise<Tag[]> {
-        const response = await this.axiosInstance.get<Tag[]>(
-            '/tags/list',
-            {
+        // PlusVibe's /tags/list returns a fixed default page (10 tags) and,
+        // unlike /account/list, breaks when given a `limit` param (it responds
+        // with an empty list). So we page purely via `skip`, advancing by the
+        // number of tags each page actually returns, and de-duplicate by _id.
+        // Stop when a page is empty or contributes nothing new (offset ignored
+        // or end of list reached).
+        const MAX_PAGES = 50; // safety cap to avoid an infinite loop
+        const byId = new Map<string, Tag>();
+        let skip = 0;
+
+        for (let page = 0; page < MAX_PAGES; page++) {
+            const response = await this.axiosInstance.get<
+                Tag[] | { tags?: Tag[]; data?: Tag[] }
+            >('/tags/list', {
                 params: {
                     workspace_id: config.workspaceId,
+                    skip,
                 },
                 headers: {
                     'x-api-key': config.apiKey,
                 },
-            }
-        );
+            });
 
-        return response.data;
+            const d = response.data;
+            const batch: Tag[] = Array.isArray(d) ? d : (d?.tags ?? d?.data ?? []);
+            if (batch.length === 0) {
+                break;
+            }
+
+            let added = 0;
+            for (const tag of batch) {
+                if (tag?._id && !byId.has(tag._id)) {
+                    byId.set(tag._id, tag);
+                    added++;
+                }
+            }
+
+            skip += batch.length;
+            if (added === 0) {
+                break;
+            }
+        }
+
+        return [...byId.values()];
     }
 }
 

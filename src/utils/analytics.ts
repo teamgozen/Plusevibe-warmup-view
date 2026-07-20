@@ -25,20 +25,27 @@ export function calculateDomainAnalytics(accounts: WarmupAccount[]): DomainAnaly
 
         const analytics = domainAccounts.reduce(
             (acc, account) => {
-                const a = account.payload.analytics;
+                // Accounts can come back with a partial (or missing) analytics
+                // payload; read every field defensively so one incomplete
+                // account can't crash the whole domain calculation.
+                const health = account.payload?.analytics?.health_scores;
+                const replies = account.payload?.analytics?.reply_rates;
+                const counters = account.payload?.analytics?.daily_counters;
+                const replyRate = replies?.['7d_replyrate'] ?? -1;
+                const oooReplyRate = replies?.['7d_ooo_replyrate'] ?? -1;
                 return {
-                    overallHealth: acc.overallHealth + a.health_scores['7d_overall_warmup_health'],
-                    googleHealth: acc.googleHealth + a.health_scores['7d_google_warmup_health'],
-                    microsoftHealth: acc.microsoftHealth + a.health_scores['7d_microsoft_warmup_health'],
-                    otherHealth: acc.otherHealth + a.health_scores['7d_other_warmup_health'],
-                    missRate: acc.missRate + a.health_scores['1d_miss_warmup_rate'],
-                    bounceRate: acc.bounceRate + a.health_scores['3d_bounce_rate'],
-                    replyRate: acc.replyRate + (a.reply_rates['7d_replyrate'] >= 0 ? a.reply_rates['7d_replyrate'] : 0),
-                    oooReplyRate: acc.oooReplyRate + (a.reply_rates['7d_ooo_replyrate'] >= 0 ? a.reply_rates['7d_ooo_replyrate'] : 0),
-                    emailsSent: acc.emailsSent + a.daily_counters.email_sent_today,
-                    warmupEmailsSent: acc.warmupEmailsSent + a.daily_counters.warmup_email_sent_today,
-                    validReplyRateCount: acc.validReplyRateCount + (a.reply_rates['7d_replyrate'] >= 0 ? 1 : 0),
-                    validOooReplyRateCount: acc.validOooReplyRateCount + (a.reply_rates['7d_ooo_replyrate'] >= 0 ? 1 : 0),
+                    overallHealth: acc.overallHealth + (health?.['7d_overall_warmup_health'] ?? 0),
+                    googleHealth: acc.googleHealth + (health?.['7d_google_warmup_health'] ?? 0),
+                    microsoftHealth: acc.microsoftHealth + (health?.['7d_microsoft_warmup_health'] ?? 0),
+                    otherHealth: acc.otherHealth + (health?.['7d_other_warmup_health'] ?? 0),
+                    missRate: acc.missRate + (health?.['1d_miss_warmup_rate'] ?? 0),
+                    bounceRate: acc.bounceRate + (health?.['3d_bounce_rate'] ?? 0),
+                    replyRate: acc.replyRate + (replyRate >= 0 ? replyRate : 0),
+                    oooReplyRate: acc.oooReplyRate + (oooReplyRate >= 0 ? oooReplyRate : 0),
+                    emailsSent: acc.emailsSent + (counters?.email_sent_today ?? 0),
+                    warmupEmailsSent: acc.warmupEmailsSent + (counters?.warmup_email_sent_today ?? 0),
+                    validReplyRateCount: acc.validReplyRateCount + (replyRate >= 0 ? 1 : 0),
+                    validOooReplyRateCount: acc.validOooReplyRateCount + (oooReplyRate >= 0 ? 1 : 0),
                 };
             },
             {
